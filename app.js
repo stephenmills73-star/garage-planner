@@ -36,7 +36,8 @@ function valid(data) {
     (data.notes === undefined || (Array.isArray(data.notes) && data.notes.every(n =>
       n && noteKinds.includes(n.kind) && typeof n.text === 'string' && n.text.trim() && n.text.length <= 5000))) &&
     (data.stages === undefined || (Array.isArray(data.stages) && data.stages.every(validStage))) &&
-    amount(data.plan) && Array.isArray(data.items) && data.items.every(item =>
+    amount(data.plan) && (data.reserve === undefined || (amount(data.reserve) && data.reserve <= data.plan)) &&
+    Array.isArray(data.items) && data.items.every(item =>
       item && categories.includes(item.category) && statuses.includes(item.status) &&
       typeof item.description === 'string' && item.description.trim() && item.description.length <= 200 &&
       amount(item.planned) && amount(item.actual))
@@ -87,9 +88,36 @@ function save(next, info = null) {
   if (!info) onEdit()
   return true
 }
+// Older backups use the original 10% allowance on the works, included in the total.
+const reserveOf = data => data.reserve ?? Math.round(data.plan / 11)
+function renderBudgetDetails(data) {
+  const reserve = reserveOf(data)
+  const works = data.plan - reserve
+  let outstanding = 0
+  let forecast = 0
+  for (const item of data.items) {
+    if (item.status === 'Quoted') outstanding += Math.max(0,item.planned - item.actual)
+    forecast += item.status === 'Paid' ? item.actual : Math.max(item.actual,item.planned)
+  }
+  const left = Math.max(0,reserve - Math.max(0,forecast - works))
+  byId('outstanding').textContent = money(outstanding)
+  byId('quoteSummary').textContent = money(outstanding) + ' estimated outstanding on quotes'
+  byId('works').textContent = money(works)
+  byId('reserve').textContent = money(reserve)
+  byId('headroom').textContent = money(data.limit - data.plan)
+  byId('reserveLeft').textContent = money(left)
+  byId('reserveBar').max = reserve || 1
+  byId('reserveBar').value = left
+  byId('allocation').textContent = money(forecast) + ' estimated for listed items'
+  const warning = byId('forecastWarning')
+  warning.hidden = forecast <= data.plan && data.plan <= data.limit
+  warning.textContent = Math.max(forecast,data.plan) > data.limit
+    ? 'Expected spend exceeds the budget by ' + money(Math.max(forecast,data.plan) - data.limit)
+    : 'Listed costs exceed the plan by ' + money(forecast - data.plan)
+}
 function render() {
   const {limit,plan,items} = project
-  const {actual,planned} = totals(items)
+  const {actual} = totals(items)
   const remaining = limit - actual
   renderCosts(items)
   renderStages()
@@ -98,10 +126,8 @@ function render() {
   byId('remaining').textContent = money(Math.abs(remaining))
   byId('budget').textContent = money(limit)
   byId('actual').textContent = money(actual)
-  byId('planned').textContent = money(Math.max(plan,planned))
-  byId('allocation').textContent = planned > plan
-    ? money(planned-plan) + ' above the costed plan'
-    : money(plan-planned) + ' still to allocate, including any reserve'
+  byId('planned').textContent = money(plan)
+  renderBudgetDetails(project)
   byId('percent').textContent = Number((actual / limit * 100).toFixed(2)) + '% spent'
   byId('bar').max = limit
   byId('bar').value = actual
@@ -111,11 +137,16 @@ function render() {
 byId('edit').onclick = () => {
   byId('limit').value = project.limit / 100
   byId('plan').value = project.plan / 100
+  byId('reserveInput').value = reserveOf(project) / 100
   byId('settings').showModal()
 }
 byId('limits').onsubmit = event => {
   event.preventDefault()
-  if (save({...project,limit:pennies(byId('limit')),plan:pennies(byId('plan'))})) byId('settings').close()
+  if (pennies(byId('reserveInput')) > pennies(byId('plan'))) {
+    alert('Contingency cannot exceed the costed plan.')
+    return
+  }
+  if (save({...project,reserve:pennies(byId('reserveInput')),limit:pennies(byId('limit')),plan:pennies(byId('plan'))})) byId('settings').close()
 }
 byId('backup').onclick = () => {
   const link = document.createElement('a')
@@ -137,7 +168,7 @@ byId('file').onchange = async event => {
     alert('Invalid garage planner backup. Nothing changed.')
     return
   }
-  if (confirm('Replace this project with the backup containing ' + data.items.length + ' costs? This also replaces your timeline and notes.')) save({version:1,limit:data.limit,plan:data.plan,items:data.items,stages:data.stages,notes:data.notes})
+  if (confirm('Replace this project with the backup containing ' + data.items.length + ' costs? This also replaces your timeline and notes.')) save({version:1,limit:data.limit,plan:data.plan,reserve:data.reserve,items:data.items,stages:data.stages,notes:data.notes})
 }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready)
@@ -210,26 +241,25 @@ function renderCosts(items) {
       const row = node('article','','row')
       const details = node('div')
       details.append(node('span',item.status),node('strong',item.description),node('small',amounts(item)))
-      const controls = node('div')
-      const edit = node('button','Edit')
-      const remove = node('button','Delete')
-      edit.onclick = () => openCost(index)
-      remove.onclick = () => removeCost(index)
-      controls.append(edit,remove)
-      row.append(details,controls)
+      row.append(details,entryButtons(item.description,() => openCost(index),() => removeCost(index)))
       section.append(row)
     }
     groups.append(section)
   }
 }
-function entryButtons(edit,remove) {
-  const controls = node('div')
-  const change = node('button','Edit')
-  const del = node('button','Delete')
-  change.onclick = edit
-  del.onclick = remove
-  controls.append(change,del)
-  return controls
+// One reusable action sheet keeps the labels readable on narrow screens.
+function entryButtons(title,edit,remove) {
+  const trigger = node('button','⋮','more')
+  trigger.setAttribute('aria-label','Options for ' + title)
+  trigger.setAttribute('aria-haspopup','dialog')
+  trigger.onclick = () => {
+    const dialog = byId('actions')
+    byId('actionTitle').textContent = title
+    byId('changeEntry').onclick = () => { dialog.close(); edit() }
+    byId('deleteEntry').onclick = () => { dialog.close(); remove() }
+    dialog.showModal()
+  }
+  return trigger
 }
 function updateStages(stages) {
   stages.sort((a,b) => a.date.localeCompare(b.date))
@@ -251,13 +281,35 @@ function openStage(index) {
 }
 byId('addStage').onclick = () => openStage(stagesOf(project).length)
 
+function formatTarget(date) {
+  return new Date(date).toLocaleDateString('en-GB',{dateStyle:'medium',timeZone:'UTC'})
+}
+// Compare calendar dates so daylight saving and the time of day don't shift deadlines.
+function todayNumber(now = new Date()) {
+  return Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()) / 86400000
+}
+function stageStatus(stage,today) {
+  const days = Date.parse(stage.date) / 86400000 - today
+  if (stage.done) return ['Complete','done']
+  if (days < 0) return ['Overdue','late']
+  if (days === 0) return ['Due today','soon']
+  if (days <= 7) return ['Due soon','soon']
+  return ['Upcoming','upcoming']
+}
+let renderedDay
 function renderStages() {
+  renderedDay = todayNumber()
   const stages = stagesOf(project)
   const list = byId('stages')
   list.replaceChildren()
   const done = stages.filter(stage => stage.done).length
   byId('progressText').textContent = done + ' of ' + stages.length + ' stages complete'
-  byId('nextStep').textContent = stages.find(stage => !stage.done)?.name ||
+  const upcoming = stages.find(stage => !stage.done)
+  byId('stagePercent').textContent = done + '/' + stages.length + ' · ' + Math.round(100 * done / (stages.length || 1)) + '%'
+  byId('stageBar').max = stages.length || 1
+  byId('stageBar').value = done
+  byId('nextDate').textContent = upcoming ? formatTarget(upcoming.date) : 'Timeline'
+  byId('nextStep').textContent = upcoming?.name ||
     (stages.length ? 'All stages complete' : 'Add a stage to your timeline')
   stages.forEach((stage,index) => {
     const row = node('div','','row entry')
@@ -272,10 +324,12 @@ function renderStages() {
       else list.querySelectorAll('input')[index].focus({preventScroll:true})
     }
     const text = node('span')
-    const date = new Date(stage.date).toLocaleDateString('en-GB',{dateStyle:'medium',timeZone:'UTC'})
-    text.append(node('strong',stage.name),node('small',date))
+    const date = node('small',formatTarget(stage.date))
+    const [status,style] = stageStatus(stage,renderedDay)
+    date.append(node('span',status,'tag ' + style))
+    text.append(node('strong',stage.name),date)
     label.append(tick,text)
-    row.append(label,entryButtons(() => openStage(index),() => {
+    row.append(label,entryButtons(stage.name,() => openStage(index),() => {
       if (confirm('Delete “' + stage.name + '”?')) updateStages(stages.filter((_,i) => i !== index))
     }))
     list.append(row)
@@ -321,7 +375,7 @@ function renderNotes() {
     if (filter && note.kind !== filter) return
     const card = node('div','','entry')
     const heading = node('div','','row')
-    heading.append(node('strong',note.kind),entryButtons(() => openNote(index),() => {
+    heading.append(node('strong',note.kind),entryButtons(note.kind,() => openNote(index),() => {
       if (confirm('Delete this note?')) save({...project,notes:notes.filter((_,i) => i !== index)})
     }))
     card.append(heading,node('p',note.text))
@@ -331,3 +385,27 @@ function renderNotes() {
     'Keep measurements, decisions and questions for your builder here.'))
 }
 render()
+
+// Hash routes work on GitHub Pages and offline without requesting new pages.
+const screens = {home:'home',costs:'costs',timeline:'timeline',notes:'notebook',settings:'preferences'}
+function showScreen() {
+  const route = location.hash.slice(2)
+  const current = Object.hasOwn(screens,route) ? route : 'home'
+  for (const [name,id] of Object.entries(screens)) {
+    byId(id).hidden = name !== current
+    if (name === 'settings') continue
+    const tab = byId('tab-' + name)
+    if (name === current) tab.setAttribute('aria-current','page')
+    else tab.removeAttribute('aria-current')
+  }
+  document.title = 'Garage planner · ' + current[0].toUpperCase() + current.slice(1)
+  window.scrollTo(0,0)
+}
+window.addEventListener('hashchange',showScreen)
+showScreen()
+
+function refreshDates() {
+  if (renderedDay !== todayNumber()) renderStages()
+}
+window.addEventListener('focus',refreshDates)
+setInterval(refreshDates,60000)

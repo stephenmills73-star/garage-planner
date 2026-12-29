@@ -2,11 +2,20 @@
 const projectUrl = 'https://nljvoqokfbjwwoxirnus.supabase.co'
 const publishableKey = 'sb_publishable_lzpxi8O055dRGNSsu9-Glw_TjTg4_rw'
 
-const statusLine = message => { byId('state').textContent = message }
+function statusLine(message) {
+  byId('state').textContent = message
+  const badge = byId('badge')
+  badge.textContent = message.startsWith('Synced') ? '✓ Synced' :
+    message.startsWith('Offline') ? 'Offline' :
+    message.startsWith('Local only') ? 'Sign in' :
+    message.startsWith('Connecting') ? 'Connecting…' :
+    message.includes('waiting') || message.includes('Waiting') ? 'Pending' :
+    message.startsWith('Both copies') ? 'Conflict' : 'Check sync'
+}
 let client
 let busy = false
 let conflictRevision = null
-const editingForm = () => byId('editor').open || byId('settings').open || byId('stageDialog').open || byId('noteDialog').open
+const editingForm = () => byId('actions').open || byId('editor').open || byId('settings').open || byId('stageDialog').open || byId('noteDialog').open
 
 function decide(local, remote, choice) {
   if (!remote) return local.revision ? 'missing' : 'insert'

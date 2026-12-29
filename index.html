@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en-GB">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#103e32">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -36,7 +36,6 @@ dialog{background:#f8f5eb;color:inherit;border:0;border-radius:18px;width:min(94
 dialog::backdrop{background:#09291fc2}
 label{display:block;margin:14px 0}
 input,select{display:block;width:100%;margin-top:5px}
-footer{border-top:1px solid #ced6c9;margin-top:32px;padding:20px 0}
 footer small{display:block;margin-top:10px}
 body{overflow-wrap:anywhere}
 #groups section,#groups>p{border:1px solid #d5dacd;margin-top:16px;border-radius:16px;overflow:hidden;background:#fffdf7}
@@ -47,38 +46,104 @@ h3{margin:0;font-size:1rem}
 article+article{border-top:1px solid #ddd}
 article small{display:block;margin-top:4px}
 article span{display:inline-block;background:#f0ecdb;padding:2px 8px;border-radius:8px;font-size:.8rem;margin-right:8px}
-article button{margin-right:6px}
-article button:last-child{color:#923c28}
-.panel{margin-top:32px;border-top:1px solid #ced6c9;padding-top:24px}
 .panel>p{margin-top:12px;font-weight:600}
 .entry{background:#fffdf7;border:1px solid #d5dacd;border-radius:14px;padding:12px;margin-top:10px}
 .entry label{display:flex;gap:12px;align-items:center;margin:0;flex:1;min-width:min(100%,215px);min-height:46px;cursor:pointer}
 .entry input{width:24px;height:24px;min-height:24px;margin:0;flex:none;accent-color:#103e32}
 .entry small{display:block;color:#50695e}
 .entry input:checked+span strong{text-decoration:line-through;color:#50695e}
-.entry button+button{margin-left:6px;color:#923c28}
 textarea{width:100%;display:block;font:inherit;color:inherit;padding:12px;border-radius:10px;border:1px solid #bccabe;resize:vertical}
 #notes p{white-space:pre-wrap;margin:10px 0 4px}
-nav{margin-top:18px;display:flex;gap:18px;flex-wrap:wrap}nav a{color:inherit;text-underline-offset:4px;padding:8px 0}
+[hidden]{display:none!important}
+body{padding:14px 16px calc(100px + env(safe-area-inset-bottom))}
+header{padding-bottom:12px}
+header img{width:34px}
+header a{display:flex;align-items:center;gap:6px;text-decoration:none;color:inherit;font-size:.82rem;min-height:44px}
+#badge{max-width:120px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav{position:fixed;inset:auto 0 0;background:#103e32;color:#fffbee;display:flex;justify-content:center;padding:6px 0 calc(6px + env(safe-area-inset-bottom));z-index:2;box-shadow:0 -3px 18px #103e321a}
+nav a{flex:1;max-width:210px;display:grid;justify-items:center;gap:3px;text-decoration:none;color:inherit;padding:6px 0;font-size:.82rem;font-weight:600}
+nav a[aria-current=page]{color:#c6e998}
+nav a[aria-current=page] svg{background:#315c49;border-radius:14px}
+nav svg{width:54px;height:30px;padding:3px}
+.panel,footer{margin-top:22px;padding:0;border:none}
+.panel h2{font-size:1.8rem}
+footer section, .box{background:#fffdf7;border-radius:16px;padding:18px;border:1px solid #d5dacd;margin:16px 0}
+footer small{margin-bottom:12px}
+#conflict button{margin-top:8px}
+@media(max-width:370px){header{gap:4px}header img{width:28px;margin-right:5px}#badge{max-width:78px}}
+a{color:inherit;text-underline-offset:3px}
+.sub{margin-top:14px;border-top:1px solid #93a89266;padding-top:12px}
+.box .row{margin-bottom:8px}
+aside{margin-bottom:16px}
+aside progress,.box progress{display:block;margin:10px 0 14px;background:#d1dccb;height:9px}
+:is(aside,.box) progress::-webkit-progress-bar{background:#d1dccb}
+:is(aside,.box) progress::-webkit-progress-value{background:#357756}
+:is(aside,.box) progress::-moz-progress-bar{background:#357756}
+summary{cursor:pointer;padding:10px 0;font-weight:600}
+details{font-size:.9rem}
+#actions{max-width:360px}
+#actions button{display:block;width:100%;margin-top:12px}
+#deleteEntry{color:#922d1e}
+.more{font-size:1.5rem;background:transparent;border:0;min-width:44px;line-height:1;padding:8px;border-radius:50%}
+.more:hover,.more:focus-visible{background:#e5ecd8}
+.row.entry,#groups article.row{flex-wrap:nowrap;gap:4px;padding:9px 6px 9px 14px}
+.entry label,#groups article>div{min-width:0;flex:1}
+.entry label>span{min-width:0}
+#notes .entry{padding:6px 8px 12px 14px}
+#notes p{margin:0}
+.entry small{margin-top:4px}
+.tag{display:inline-block;border-radius:6px;margin-left:6px;padding:1px 6px;font-weight:600;font-size:.76rem}
+.upcoming{color:#234d78;background:#e2edf6}
+.soon{color:#794406;background:#ffedc3}
+.late{color:#932d20;background:#ffe2da}
+.done{color:#215637;background:#daecd8}
 </style>
-<header><strong><img src="icon-192.png" width="40" alt="">Garage planner</strong><small>Feb–Mar 2027 start</small></header>
+<header><strong><img src="icon-192.png" alt="">Garage planner</strong>
+<a href="#/settings" aria-label="Sync and settings"><span id="badge">Local only</span>
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.8 2 .9 2.5-1.3 2.5 3.8-2 2v3.6l2 2-2.5 3.8-2.5-1.3-2 .9L14 22h-4l-.6-2.8-2-.9-2.5 1.3-2.5-3.8 2-2v-3.6l-2-2 2.5-3.8 2.5 1.3 2-.9Z"/></svg></a></header>
+<nav aria-label="Main">
+<a href="#/home" id="tab-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg>Home</a>
+<a href="#/costs" id="tab-costs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6c-1-4-9-4-9 2v7l-2 5h12M5 12h10"/></svg>Costs</a>
+<a href="#/timeline" id="tab-timeline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3ZM7 3v4M17 3v4M3 10h18M9 15l2 2 4-4"/></svg>Timeline</a>
+<a href="#/notes" id="tab-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v13l-5 5H5ZM14 21v-5h5M9 8h6M9 12h4"/></svg>Notes</a>
+</nav>
 <main>
+<div id="home">
 <h1>Garage conversion</h1>
-<p>Single garage to habitable room · £15,000–£18,000</p>
-<nav><a href="#groupsTitle">Costs</a><a href="#timeline">Timeline</a><a href="#notebook">Notes</a></nav>
+<p>Single garage · Feb–Mar 2027 start</p>
 <section class="card" aria-label="Budget dashboard" aria-live="polite">
 <div class="row"><span id="balance">Remaining budget</span><button id="edit">Edit budget</button></div>
 <div class="hero" id="remaining"></div>
 <div class="row"><span>Actual spend <b id="actual"></b></span><small id="percent"></small></div>
 <progress id="bar" aria-label="Budget spent"></progress>
-<dl><div><dt>Total budget</dt><dd id="budget"></dd></div><div><dt>Planned spend</dt><dd id="planned"></dd></div></dl>
-<small id="allocation"></small>
+<dl><div><dt>Total budget</dt><dd id="budget"></dd></div><div><dt>Costed plan</dt><dd id="planned"></dd></div></dl>
+<div class="row sub"><span>Estimated outstanding</span><b id="outstanding"></b></div>
+<small>Unpaid balance on quoted items only</small>
 <div class="warning" id="warning" role="alert" hidden></div>
 </section>
-<aside><strong>Next step</strong><p id="nextStep"></p><small>Contractor, drawings and building regulations sorted.</small></aside>
-<section>
+<aside>
+<div class="row"><strong>Project progress</strong><b id="stagePercent"></b></div>
+<progress id="stageBar" aria-label="Stages completed"></progress>
+<div class="row"><strong>Next step</strong><a href="#/timeline" id="nextDate"></a></div>
+<p id="nextStep"></p>
+</aside>
+<section class="box">
+<div class="row"><h3>Budget breakdown</h3><a href="#/costs">View costs</a></div>
+<div class="row sub"><span>Planned works</span><b id="works"></b></div>
+<div class="row"><span>Planned contingency</span><b id="reserve"></b></div>
+<div class="row"><span>Headroom above plan</span><b id="headroom"></b></div>
+<div class="row sub"><strong>Estimated contingency left</strong><b id="reserveLeft"></b></div>
+<progress id="reserveBar" aria-label="Estimated contingency remaining"></progress>
+<small id="allocation"></small>
+<details><summary>How this is estimated</summary>
+<p>For open items we use the higher of planned and actual cost. Paid items use actual cost. Anything above planned works draws on your reserve. Unlisted work can still change this estimate.</p></details>
+<div id="forecastWarning" class="warning" hidden></div>
+</section>
+</div>
+<section id="costs" class="panel" hidden>
 <div class="row"><h2 id="groupsTitle">Cost tracker</h2><button class="primary" id="add">+ Add cost</button></div>
-<div id="groups"></div>
+<p id="quoteSummary"></p><small>For quoted work, enter the full quote as planned and payments so far as actual.</small><div id="groups"></div>
 </section>
 <dialog id="editor"><form id="cost">
 <h2 id="title">Add cost</h2>
@@ -92,7 +157,7 @@ nav{margin-top:18px;display:flex;gap:18px;flex-wrap:wrap}nav a{color:inherit;tex
 <label>Status<select id="status"></select></label>
 <div class="row"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save cost</button></div>
 </form></dialog>
-<section class="panel" id="timeline">
+<section class="panel" hidden id="timeline">
 <div class="row"><h2>Timeline</h2><button class="primary" id="addStage">+ Add stage</button></div>
 <p id="progressText" aria-live="polite"></p>
 <small>Suggested targets for a March start. Edit dates to match your builder’s schedule.</small>
@@ -104,7 +169,7 @@ nav{margin-top:18px;display:flex;gap:18px;flex-wrap:wrap}nav a{color:inherit;tex
 <label>Target date<input type="date" id="target" min="2000-01-01" max="2099-12-31" required></label>
 <div class="row"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save stage</button></div>
 </form></dialog>
-<section class="panel" id="notebook">
+<section class="panel" hidden id="notebook">
 <div class="row"><h2>Notes</h2><button class="primary" id="addNote">+ Add note</button></div>
 <label>Show<select id="filterNotes"><option value="">All notes</option></select></label>
 <div id="notes"></div>
@@ -116,22 +181,31 @@ nav{margin-top:18px;display:flex;gap:18px;flex-wrap:wrap}nav a{color:inherit;tex
 <div class="row"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save note</button></div>
 </form></dialog>
 </main>
-<footer>
+<footer id="preferences" hidden>
+<h2>Settings</h2>
 <section aria-label="Cloud sync" style="margin-bottom:20px">
 <div class="row"><strong>Device sync</strong><button id="login" hidden>Sign in with Google</button><button id="logout" hidden>Sign out</button></div>
 <small id="state" role="status">Local only · Set up Supabase to sync devices.</small>
 <button id="retry" hidden>Sync now</button>
 <div id="conflict" hidden class="warning"><p id="difference"></p><p>Export a backup first. Choosing a version replaces the other one.</p><button id="pull">Use cloud version</button> <button id="push">Use this device</button></div>
 </section>
+<h3>Project backup</h3><p>Save a copy of your costs, timeline and notes.</p><br>
 <button id="backup">Export JSON</button> <button id="restore">Import JSON</button>
 <input hidden style="display:none" type="file" accept=".json,application/json" id="file">
 <small id="offline">Saved on this device. Export regularly for a backup.</small>
-</footer>
+<small>Garage planner · Version 2</small></footer>
+<dialog id="actions" aria-labelledby="actionTitle">
+<h3 id="actionTitle"></h3>
+<button id="changeEntry" class="primary">Edit</button>
+<button id="deleteEntry">Delete</button>
+<button onclick="this.closest('dialog').close()">Cancel</button>
+</dialog>
 <dialog id="settings"><form id="limits">
 <h2>Edit budget</h2>
 <label>Budget limit (£)<input id="limit" type="number" min="0.01" max="99999999" step=".01" required></label>
 <label>Costed plan including contingency (£)<input id="plan" type="number" min="0" max="99999999" step=".01" required></label>
-<p>The original £16,500 includes £1,500 contingency (10% of £15,000). Itemised costs count towards the plan.</p><br>
+<label>Contingency within plan (£)<input id="reserveInput" type="number" min="0" step=".01" required></label>
+<small>Your original £16,500 plan includes £1,500 contingency on £15,000 of works.</small><br>
 <div class="row"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save budget</button></div>
 </form></dialog>
 <script src="app.js"></script>
