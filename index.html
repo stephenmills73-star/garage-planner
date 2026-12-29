@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#103e32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Garage conversion planner</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:900px;padding:24px 16px;background:#f8f5eb;color:#103e32;font:16px/1.5 system-ui,sans-serif}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #ced6c9}
+header img{border-radius:10px;vertical-align:middle;margin-right:10px}
+small,dt{font-size:.86rem}
+h1,h2,p,dl,dd{margin:0}
+h1,h2,.hero{font:normal 2rem Georgia,serif}
+h1{font-size:clamp(2.1rem,6vw,3.3rem);margin:24px 0 6px}
+button,input,select{font:inherit;border:1px solid #bccabe;border-radius:10px;padding:10px 14px;background:white;color:inherit;min-height:46px}
+button{cursor:pointer;font-weight:600;font-size:.92rem}
+button:hover{filter:brightness(.94)}
+.primary,.card{background:#103e32;color:#fffbee;border:none}
+.card{padding:clamp(18px,4vw,34px);border-radius:22px;margin:22px 0}
+.card button{background:transparent;border-color:#739287}
+.hero{font-size:clamp(2.4rem,7vw,4rem);margin:4px 0 16px}
+progress{width:100%;height:12px;appearance:none;border:none;border-radius:10px;overflow:hidden;background:#406457;margin:10px 0 18px}
+progress::-webkit-progress-bar{background:#406457}
+progress::-webkit-progress-value{background:#c6e998}
+progress::-moz-progress-bar{background:#c6e998}
+dl,.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+dd{font-size:clamp(1.1rem,4vw,1.6rem);font-weight:600}
+.card small,dt{color:#d0dfd4}
+.warning{background:#ffe1d3;color:#80290f;border-radius:10px;padding:12px;font-weight:bold;margin-top:12px}
+aside{background:#e5ecd8;border-radius:14px;padding:16px 20px;margin-bottom:28px}
+dialog{background:#f8f5eb;color:inherit;border:0;border-radius:18px;width:min(94%,460px);padding:22px}
+dialog::backdrop{background:#09291fc2}
+label{display:block;margin:14px 0}
+input,select{display:block;width:100%;margin-top:5px}
+footer{border-top:1px solid #ced6c9;margin-top:32px;padding:20px 0}
+footer small{display:block;margin-top:10px}
+body{overflow-wrap:anywhere}
+#groups section,#groups>p{border:1px solid #d5dacd;margin-top:16px;border-radius:16px;overflow:hidden;background:#fffdf7}
+#groups>p{padding:26px;text-align:center}
+#groups .row{padding:14px 16px}
+h3{margin:0;font-size:1rem}
+#groups section>.row{background:#dce7d7}
+article+article{border-top:1px solid #ddd}
+article small{display:block;margin-top:4px}
+article span{display:inline-block;background:#f0ecdb;padding:2px 8px;border-radius:8px;font-size:.8rem;margin-right:8px}
+article button{margin-right:6px}
+article button:last-child{color:#923c28}
+</style>
+<header><strong><img src="icon-192.png" width="40" alt="">Garage planner</strong><small>Feb–Mar 2027 start</small></header>
+<main>
+<h1>Garage conversion</h1>
+<p>Single garage to habitable room · £15,000–£18,000</p>
+<section class="card" aria-label="Budget dashboard" aria-live="polite">
+<div class="row"><span id="balance">Remaining budget</span><button id="edit">Edit budget</button></div>
+<div class="hero" id="remaining"></div>
+<div class="row"><span>Actual spend <b id="actual"></b></span><small id="percent"></small></div>
+<progress id="bar" aria-label="Budget spent"></progress>
+<dl><div><dt>Total budget</dt><dd id="budget"></dd></div><div><dt>Planned spend</dt><dd id="planned"></dd></div></dl>
+<small id="allocation"></small>
+<div class="warning" id="warning" role="alert" hidden></div>
+</section>
+<aside><strong>Next step</strong><p>Request the contractor’s itemised quote.</p><small>Contractor, drawings and building regulations sorted.</small></aside>
+<section>
+<div class="row"><h2>Cost tracker</h2><button class="primary" id="add">+ Add cost</button></div>
+<div id="groups"></div>
+</section>
+<dialog id="editor"><form id="cost">
+<h2 id="title">Add cost</h2>
+<label>Category<select id="category"></select></label>
+<label>Description<input id="description" placeholder="e.g. Replace garage door with window" required maxlength="200" pattern=".*\S.*"></label>
+<div class="grid">
+<label>Planned (£)<input id="estimate" type="number" inputmode="decimal" min="0" max="99999999" step=".01" required></label>
+<label>Actual (£)<input id="spent" type="number" inputmode="decimal" min="0" max="99999999" step=".01" value="0" required></label>
+</div>
+<small>Enter what you’ve spent so far, including deposits. Changing status alone won’t change the total.</small>
+<label>Status<select id="status"></select></label>
+<div class="row"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save cost</button></div>
+</form></dialog>
+</main>
+<footer>
+<section aria-label="Cloud sync" style="margin-bottom:20px">
+<div class="row"><strong>Device sync</strong><button id="login" hidden>Sign in with Google</button><button id="logout" hidden>Sign out</button></div>
+<small id="state" role="status">Local only · Set up Supabase to sync devices.</small>
+<button id="retry" hidden>Sync now</button>
+<div id="conflict" hidden class="warning"><p id="difference"></p><p>Export a backup first. Choosing a version replaces the other one.</p><button id="pull">Use cloud version</button> <button id="push">Use this device</button></div>
+</section>
+<button id="backup">Export JSON</button> <button id="restore">Import JSON</button>
+<input hidden style="display:none" type="file" accept=".json,application/json" id="file">
+<small id="offline">Saved on this device. Export regularly for a backup.</small>
+</footer>
+<dialog id="settings"><form id="limits">
+<h2>Edit budget</h2>
+<label>Budget limit (£)<input id="limit" type="number" min="0.01" max="99999999" step=".01" required></label>
+<label>Costed plan including contingency (£)<input id="plan" type="number" min="0" max="99999999" step=".01" required></label>
+<p>The original £16,500 includes £1,500 contingency (10% of £15,000). Itemised costs count towards the plan.</p><br>
+<div class="row"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save budget</button></div>
+</form></dialog>
+<script src="app.js"></script>
+<script src="sync.js"></script>
+</html>
