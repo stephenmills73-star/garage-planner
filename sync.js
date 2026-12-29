@@ -6,7 +6,7 @@ const statusLine = message => { byId('state').textContent = message }
 let client
 let busy = false
 let conflictRevision = null
-const editingForm = () => byId('editor').open || byId('settings').open
+const editingForm = () => byId('editor').open || byId('settings').open || byId('stageDialog').open || byId('noteDialog').open
 
 function decide(local, remote, choice) {
   if (!remote) return local.revision ? 'missing' : 'insert'
@@ -45,7 +45,7 @@ async function sync(choice = '') {
     byId('conflict').hidden = action !== 'conflict'
     if (action === 'conflict') {
       conflictRevision = remote.revision
-      const summary = p => p.items.length + ' costs, ' + money(totals(p.items).actual) + ' spent, ' + money(p.limit) + ' budget'
+      const summary = p => p.items.length + ' costs, ' + money(totals(p.items).actual) + ' spent, ' + money(p.limit) + ' budget, ' + stagesOf(p).filter(s => s.done).length + ' stages done, ' + (p.notes || []).length + ' notes'
       byId('difference').textContent = 'This device · ' + summary(project) + '. Cloud · ' + summary(remote.data) + '.'
       return statusLine('Both copies have changes. Choose which plan to keep.')
     }

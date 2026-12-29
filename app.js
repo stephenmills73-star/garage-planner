@@ -1,7 +1,30 @@
 // Keep money in whole pennies to avoid rounding errors when adding costs.
 const categories = ['Building work','Electrics','Plumbing','Insulation','Flooring','Decorating','Fees','Other']
 const statuses = ['Planned','Quoted','Paid']
+const noteKinds = ['Measurement','Decision','Question for builder','General']
 const key = 'garage-planner-v1'
+// Older local and cloud plans use these defaults until a stage is changed.
+const suggestedStages = [
+  ['2027-01-08','Request the builder’s itemised quote'],
+  ['2027-01-22','Review inclusions, extras and payment dates'],
+  ['2027-02-05','Confirm start date and inspection schedule'],
+  ['2027-02-26','Clear the garage and arrange access'],
+  ['2027-03-01','Start work and prepare the site'],
+  ['2027-03-08','Complete external walls, windows and doors'],
+  ['2027-03-15','Complete first fix electrics and plumbing'],
+  ['2027-03-22','Check insulation and floor build-up before covering'],
+  ['2027-03-29','Plaster walls and ceiling'],
+  ['2027-04-12','Finish electrics, plumbing and heating'],
+  ['2027-04-19','Decorate and lay flooring'],
+  ['2027-04-26','Review snags, final inspection and certificates']
+].map(([date,name]) => ({date,name,done:false}))
+const stagesOf = plan => plan.stages ?? suggestedStages
+function validStage(stage) {
+  return stage && typeof stage.name === 'string' && stage.name.trim() && stage.name.length <= 160 &&
+    typeof stage.done === 'boolean' && typeof stage.date === 'string' &&
+    /^20\d\d-\d\d-\d\d$/.test(stage.date) && Number.isFinite(Date.parse(stage.date)) &&
+    new Date(stage.date).toISOString().slice(0,10) === stage.date
+}
 const byId = id => document.getElementById(id)
 const pennies = input => Math.round(input.valueAsNumber * 100)
 const money = p => (p / 100).toLocaleString('en-GB', {
@@ -10,6 +33,9 @@ const money = p => (p / 100).toLocaleString('en-GB', {
 const amount = n => Number.isSafeInteger(n) && n >= 0 && n <= 9999999900
 function valid(data) {
   return data && data.version === 1 && amount(data.limit) && data.limit > 0 &&
+    (data.notes === undefined || (Array.isArray(data.notes) && data.notes.every(n =>
+      n && noteKinds.includes(n.kind) && typeof n.text === 'string' && n.text.trim() && n.text.length <= 5000))) &&
+    (data.stages === undefined || (Array.isArray(data.stages) && data.stages.every(validStage))) &&
     amount(data.plan) && Array.isArray(data.items) && data.items.every(item =>
       item && categories.includes(item.category) && statuses.includes(item.status) &&
       typeof item.description === 'string' && item.description.trim() && item.description.length <= 200 &&
@@ -66,6 +92,8 @@ function render() {
   const {actual,planned} = totals(items)
   const remaining = limit - actual
   renderCosts(items)
+  renderStages()
+  renderNotes()
   byId('balance').textContent = remaining < 0 ? 'Over budget' : 'Remaining budget'
   byId('remaining').textContent = money(Math.abs(remaining))
   byId('budget').textContent = money(limit)
@@ -109,7 +137,7 @@ byId('file').onchange = async event => {
     alert('Invalid garage planner backup. Nothing changed.')
     return
   }
-  if (confirm('Replace this project with the backup containing ' + data.items.length + ' costs?')) save({version:1,limit:data.limit,plan:data.plan,items:data.items})
+  if (confirm('Replace this project with the backup containing ' + data.items.length + ' costs? This also replaces your timeline and notes.')) save({version:1,limit:data.limit,plan:data.plan,items:data.items,stages:data.stages,notes:data.notes})
 }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready)
@@ -193,5 +221,113 @@ function renderCosts(items) {
     }
     groups.append(section)
   }
+}
+function entryButtons(edit,remove) {
+  const controls = node('div')
+  const change = node('button','Edit')
+  const del = node('button','Delete')
+  change.onclick = edit
+  del.onclick = remove
+  controls.append(change,del)
+  return controls
+}
+function updateStages(stages) {
+  stages.sort((a,b) => a.date.localeCompare(b.date))
+  return save({...project,stages})
+}
+function openStage(index) {
+  const stages = stagesOf(project)
+  const stage = stages[index]
+  byId('stageTitle').textContent = stage ? 'Edit stage' : 'Add stage'
+  byId('stageName').value = stage?.name || ''
+  byId('target').value = stage?.date || ''
+  byId('stageForm').onsubmit = event => {
+    event.preventDefault()
+    const next = stages.slice()
+    next[index] = {name:byId('stageName').value.trim(),date:byId('target').value,done:stage?.done || false}
+    if (validStage(next[index]) && updateStages(next)) byId('stageDialog').close()
+  }
+  byId('stageDialog').showModal()
+}
+byId('addStage').onclick = () => openStage(stagesOf(project).length)
+
+function renderStages() {
+  const stages = stagesOf(project)
+  const list = byId('stages')
+  list.replaceChildren()
+  const done = stages.filter(stage => stage.done).length
+  byId('progressText').textContent = done + ' of ' + stages.length + ' stages complete'
+  byId('nextStep').textContent = stages.find(stage => !stage.done)?.name ||
+    (stages.length ? 'All stages complete' : 'Add a stage to your timeline')
+  stages.forEach((stage,index) => {
+    const row = node('div','','row entry')
+    const label = node('label')
+    const tick = node('input')
+    tick.type = 'checkbox'
+    tick.checked = stage.done
+    tick.onchange = () => {
+      const next = stages.slice()
+      next[index] = {...stage,done:tick.checked}
+      if (!updateStages(next)) tick.checked = stage.done
+      else list.querySelectorAll('input')[index].focus({preventScroll:true})
+    }
+    const text = node('span')
+    const date = new Date(stage.date).toLocaleDateString('en-GB',{dateStyle:'medium',timeZone:'UTC'})
+    text.append(node('strong',stage.name),node('small',date))
+    label.append(tick,text)
+    row.append(label,entryButtons(() => openStage(index),() => {
+      if (confirm('Delete “' + stage.name + '”?')) updateStages(stages.filter((_,i) => i !== index))
+    }))
+    list.append(row)
+  })
+}
+for (const kind of noteKinds) {
+  byId('noteKind').append(new Option(kind,kind))
+  byId('filterNotes').append(new Option(kind,kind))
+}
+byId('filterNotes').onchange = renderNotes
+byId('addNote').onclick = () => openNote()
+byId('noteText').oninput = () => byId('noteText').setCustomValidity('')
+
+function openNote(index) {
+  const notes = project.notes || []
+  const old = notes[index]
+  byId('noteTitle').textContent = old ? 'Edit note' : 'Add note'
+  byId('noteKind').value = old?.kind || byId('filterNotes').value || 'General'
+  byId('noteText').value = old?.text || ''
+  byId('noteText').setCustomValidity('')
+  byId('noteForm').onsubmit = event => {
+    event.preventDefault()
+    const note = {kind:byId('noteKind').value,text:byId('noteText').value.trim()}
+    if (!note.text) {
+      byId('noteText').setCustomValidity('Enter a note before saving.')
+      byId('noteText').reportValidity()
+      return
+    }
+    const next = notes.slice()
+    if (old) next[index] = note
+    else next.unshift(note)
+    if (byId('filterNotes').value) byId('filterNotes').value = note.kind
+    if (save({...project,notes:next})) byId('noteDialog').close()
+  }
+  byId('noteDialog').showModal()
+}
+function renderNotes() {
+  const notes = project.notes || []
+  const list = byId('notes')
+  list.replaceChildren()
+  const filter = byId('filterNotes').value
+  notes.forEach((note,index) => {
+    if (filter && note.kind !== filter) return
+    const card = node('div','','entry')
+    const heading = node('div','','row')
+    heading.append(node('strong',note.kind),entryButtons(() => openNote(index),() => {
+      if (confirm('Delete this note?')) save({...project,notes:notes.filter((_,i) => i !== index)})
+    }))
+    card.append(heading,node('p',note.text))
+    list.append(card)
+  })
+  if (!list.children.length) list.append(node('p',filter ? 'No notes of this type yet.' :
+    'Keep measurements, decisions and questions for your builder here.'))
 }
 render()
